@@ -4,11 +4,12 @@ const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sg=n=>n>0?'+'+n:n<0?'\u2212'+-n:'0',pl=(n,a,b)=>n+' '+(n===1?a:b||a+'s');
 let H=[],V=null,ME=null,J=null,sheet=null,seen=-1,fila=[],mostrando=false,recv=0,conv=false,lidas=0,rede=true,entrando=false,ask={},novos=new Set,limpa;
-let nome=store.get('cf_nome')||'',ava=store.get('cf_ava')??rnd(8),codIn=(location.hash.slice(1).match(/^[A-Za-z]{5}$/)||[''])[0].toUpperCase();
+let nome=store.get('cf_nome')||'',ava=avaOk(store.get('cf_ava')??avaSorte()),aba='pele',codIn=(location.hash.slice(1).match(/^[A-Za-z]{5}$/)||[''])[0].toUpperCase();
 const b=(l,fn,c='',x='')=>`<button class="${c}" data-h="${H.push(fn)-1}" ${x}>${l}</button>`;
 const B=(l,fn,c='',x='')=>b(l,fn,'b '+c,x);
 document.addEventListener('click',e=>{const t=e.target.closest('[data-h]');if(t){H[+t.dataset.h]?.(e);return}if(e.target.classList.contains('veu'))abre(null)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(sheet)abre(null);else fechaConv()}});
+document.addEventListener('input',e=>{if(e.target.id==='nome'){nome=e.target.value;store.set('cf_nome',nome.trim().slice(0,16))}});
 let errT;const erro=m=>{const e=$('#erro');e.textContent=m;e.hidden=false;clearTimeout(errT);errT=setTimeout(()=>e.hidden=true,4200)};
 const faz=a=>{J&&J.do(a)};
 const eu=()=>V.players.find(p=>p.id===ME),P=id=>V.players.find(p=>p.id===id);
@@ -40,12 +41,19 @@ const P0=(d,c)=>`<path d="${d}" fill="${c}" stroke="#2b1533" stroke-width="3.4"/
 const pegaNome=()=>{nome=$('#nome').value.trim().slice(0,16);if(!nome){erro('Escreva seu nome primeiro.');$('#nome').focus();return false}store.set('cf_nome',nome);store.set('cf_ava',ava);return true};
 function menu(){const h=store.get('cf_host'),velho=h&&h.rec&&Date.now()-h.at<864e5?h.rec:null,g=store.get('cf_sala'),v2=g&&Date.now()-g.at<864e5?g:null;
  return`<main class="menu"><div class="cena">${CENA()}<h1>Castelo<br><b>Falido</b></h1></div><section class="pnl"><div>
- <div class="q">${b(face(ava),()=>{nome=$('#nome').value;codIn=$('#cod').value;ava=(ava+1)%8;render()},'ava','aria-label="Trocar de rosto"')}<div><label for="nome">Seu nome</label><input class="in" id="nome" maxlength="16" autocomplete="off" placeholder="Como te chamam?" value="${esc(nome)}"></div></div>
+ <div class="q">${b(corpo({ava})+'<span>Personalizar</span>',()=>{nome=$('#nome').value;codIn=$('#cod').value;abre(editor)},'ava','aria-label="Personalizar personagem"')}<div><label for="nome">Seu nome</label><input class="in" id="nome" maxlength="16" autocomplete="off" placeholder="Como te chamam?" value="${esc(nome)}"></div></div>
  ${B(entrando?'Conectando...':'Criar sala',criar,'r',entrando?'disabled':'')}
  <div class="join"><input class="in cod" id="cod" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código da sala" placeholder="Código" value="${esc(codIn)}">${B('Entrar na sala',()=>entrar($('#cod').value),'y',entrando?'disabled':'')}</div>
  <div class="two">${B('Treinar com bots',treinar,'m s')}${B('Como jogar',()=>abre(regras),'s')}</div>
  ${velho?b('Retomar a sala '+esc(velho.S.code)+', criada por você',()=>hospedar(velho,true),'lnk'):v2?b('Voltar para a sala '+esc(v2.code),()=>{if(pegaNome())entrar(v2.code,v2.sid)},'lnk'):''}
  </div></section></main>`}
+// --- editor do personagem
+const poeVisual=(k,v)=>{const o=olhar(ava);o[k]=v;ava=junta(o);store.set('cf_ava',ava);render()};
+const NOMES={cabelo:['Sem cabelo','Curto','Cacheado','Black power','Comprido','Moicano','Coques','Tranças','Topete'],chapeu:['Sem chapéu','Gorro','Coroa','Palha','Touca','Cartola','Pontas','Boné','Nuvem','Bandana'],olhos:['Curiosos','Desconfiados','Com sono','Arregalados','Pontinhos','Sorrindo'],boca:['Sorriso','Emburrada','Dentões','Séria','Língua','Espanto'],extra:['Nenhum','Sardas','Barba','Blush','Tapa-olho','Bigode']};
+const cores=(k,l,o)=>`<div class="cores">${l.map((c,i)=>b('',()=>poeVisual(k,i),'cor '+(o[k]===i?'on':''),`style="background:${c}" aria-pressed="${o[k]===i}" aria-label="${OPC[k]} ${i+1}"`)).join('')}</div>`;
+const editor=()=>{const o=olhar(ava),abas=CHAVES.filter(k=>k!=='fio');
+ const op=aba==='pele'?cores('pele',PELE,o):aba==='roupa'?cores('roupa',PANO,o):(aba==='cabelo'?`<h3>Cor do cabelo e da barba</h3>${cores('fio',FIO,o)}<h3>Corte</h3>`:'')+`<div class="opcs">${Array.from({length:AV[CHAVES.indexOf(aba)]},(_,i)=>{const q={...o,[aba]:i};if(aba==='cabelo')q.chapeu=0;return b(face(junta(q))+`<span>${NOMES[aba][i]}</span>`,()=>poeVisual(aba,i),'opc '+(o[aba]===i?'on':''),`aria-pressed="${o[aba]===i}"`)}).join('')}</div>`;
+ return folha('Seu personagem',`<div class="edit"><div class="prev">${corpo({ava})}</div><div class="lado">${B('Sortear',()=>{ava=avaSorte();store.set('cf_ava',ava);render()},'m s')}${B('Pronto',()=>abre(null),'r s')}</div></div><div class="abas" role="tablist">${abas.map(k=>b(OPC[k],()=>{aba=k;render()},'aba '+(aba===k?'on':''),`role="tab" aria-selected="${aba===k}"`)).join('')}</div><div class="caixa">${op}</div>${aba==='cabelo'&&o.chapeu?'<p class="nota">O chapéu cobre parte do cabelo.</p>':aba==='pele'?'<p class="nota">Durante a partida, algumas Origens mudam a cor da pele.</p>':aba==='chapeu'?'<p class="nota">Ao equipar um item de cabeça, ele fica no lugar do chapéu.</p>':aba==='roupa'?'<p class="nota">Itens de corpo aparecem por cima da roupa.</p>':''}`)};
 const ganchos={onErr:erro,onNet:up=>{rede=up;$('#rede').hidden=up;$('#rede').textContent=J instanceof Host?'Conectando à internet. Aguarde...':'Sem sinal da sala. Tentando reconectar...'}};
 const chega=(S,id)=>{const novo=!V,tudo=x=>x?x.players.flatMap(p=>[p.ori,p.ofi,...p.gear].filter(Boolean)):[];if(V){const a=new Set(tudo(V)),n=tudo(S).filter(c=>!a.has(c));if(n.length){novos=new Set(n);clearTimeout(limpa);limpa=setTimeout(()=>novos=new Set,900)}}V=S;if(id)ME=id;recv=Date.now();entrando=false;if(novo||S.n<seen)seen=S.n;
  for(const l of S.log)if(l.n>seen){if(/^(big|win|dado)/.test(l.k)||(l.k==='vez'&&S.players[S.turn].id===ME&&S.phase==='prep'))fila.push(l)}seen=S.n;if(fila.length>5)fila=fila.slice(-5);if(S.phase==='over')fila=[];
@@ -69,7 +77,7 @@ const sair=()=>abre(()=>folha('Sair da partida?',`<p>${J instanceof Host?(J.onli
 function sala(){const h=V.host===ME;const link=/^http/.test(location.protocol)?location.href.split('#')[0]+'#'+V.code:'';
  const copia=async(t,ok)=>{try{await navigator.clipboard.writeText(t);erro(ok)}catch(e){erro('Não deu para copiar. Segure o dedo no código.')}};
  return`<main class="sala"><div><div class="tk"><div>Código da sala</div><div class="n">${esc(V.code)}</div><div class="row">${B('Copiar código',()=>copia(V.code,'Código copiado!'),'s')}${link?B('Copiar convite com link',()=>copia(`Bora jogar Castelo Falido! ${link}  (código ${V.code})`,'Convite copiado!'),'s'):''}</div></div>
- <h2>Na fila do leilão (${V.players.length} de ${MAXP})</h2><div class="gente">${V.players.map(p=>`<div>${face(p.ava)}${esc(p.name)}${p.id===V.host?'<br><small>comanda a sala</small>':p.bot?'<br><small>bot</small>':''}${h&&p.id!==ME?b('Tirar',()=>faz({k:'tira',id:p.id})):''}</div>`).join('')}${V.players.length<3?'<div class="vazio">Esperando gente...</div>':''}</div>
+ <h2>Na fila do leilão (${V.players.length} de ${MAXP})</h2><div class="gente">${V.players.map(p=>`<div>${corpo(p)}${esc(p.name)}${p.id===V.host?'<br><small>comanda a sala</small>':p.bot?'<br><small>bot</small>':''}${h&&p.id!==ME?b('Tirar',()=>faz({k:'tira',id:p.id})):''}</div>`).join('')}${V.players.length<3?'<div class="vazio">Esperando gente...</div>':''}</div>
  ${h?`<div class="row">${B('Começar partida',()=>faz({k:'start'}),'r',V.players.length<2?'disabled':'')}${V.players.length<MAXP?B('Adicionar bot',()=>faz({k:'bot'}),'m'):''}</div><p>Melhor com 3 a 6 pessoas.${J instanceof Host?' Deixe esta tela aberta: a partida roda no seu aparelho.':''}</p>`:'<p>Quem comanda a sala começa a partida.</p>'}
  <div class="row">${B('Como jogar',()=>abre(regras),'s')}${B('Sair',sair,'s')}</div></div></main>`}
 // --- mesa
@@ -141,7 +149,7 @@ function conversa(){const on=!!V&&V.phase!=='lobby',c=$('#conv');c.hidden=!on;ap
 const fechaConv=()=>{conv=false;render()};$('#fconv').onclick=fechaConv;$('#ff').onsubmit=e=>{e.preventDefault();const f=$('#fala');if(f.value.trim())faz({k:'msg',x:f.value});f.value=''};
 let telaAnt='';
 function render(){const foco=document.activeElement?.id,sel=foco==='nome'||foco==='cod'?document.activeElement.value:null;if(sel!==null)foco==='nome'?nome=sel:codIn=sel;
- const tela=!V||!eu()?'menu':V.phase==='lobby'?'sala':V.phase==='over'?'fim':'jogo';const pos=['#mao','#stage','#tops','.fo','.sala','.menu'].map(s=>[s,$(s)?.scrollLeft||0,$(s)?.scrollTop||0]);const tinha=!!$('.fo');
+ const tela=!V||!eu()?'menu':V.phase==='lobby'?'sala':V.phase==='over'?'fim':'jogo';const pos=['#mao','#stage','#tops','.fo','.sala','.menu','.abas'].map(s=>[s,$(s)?.scrollLeft||0,$(s)?.scrollTop||0]);const tinha=!!$('.fo');
  if(tela!==telaAnt&&telaAnt==='jogo'&&tela!=='jogo'&&!sheet)sheet=null;H=[];conversa();app.innerHTML=(tela==='menu'?menu():tela==='sala'?sala():tela==='fim'?fim():jogo())+(sheet?sheet():'');
  if(tela===telaAnt)for(const[s,x,y]of pos){const e=$(s);if(e&&(s!=='.fo'||tinha)){e.scrollLeft=x;e.scrollTop=y}}if(tinha&&$('.fo'))$('.fo').style.animation='none';telaAnt=tela;if(sel!==null)$('#'+foco)?.focus()}
 const DADO=n=>`<svg class="d" viewBox="0 0 100 100" aria-hidden="true">${R(8,8,84,84,'c',18,6)}${[[],[[50,50]],[[28,28],[72,72]],[[28,28],[50,50],[72,72]],[[28,28],[72,28],[28,72],[72,72]],[[28,28],[72,28],[50,50],[28,72],[72,72]],[[28,26],[72,26],[28,50],[72,50],[28,74],[72,74]]][n].map(([x,y])=>dot(x,y,8,'r')).join('')}</svg>`;

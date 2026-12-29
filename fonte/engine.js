@@ -2,6 +2,10 @@
 const rnd=n=>Math.floor(Math.random()*n);
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const MAXP=8,META=10,MAO=5;
+// visual do personagem: quantas opções há em cada item (pele, cabelo, cor, chapéu, roupa, olhos, boca, detalhe)
+const AV=[10,9,10,10,10,6,6,6];
+const avaOk=a=>typeof a==='string'&&/^x[0-9a-f]{8}$/.test(a)?a:(Number(a)||0)&7;
+const avaSorte=()=>'x'+AV.map((n,i)=>i===7&&rnd(2)?0:rnd(n)).map(n=>n.toString(16)).join('');
 class Regra extends Error{}
 const no=m=>{throw new Regra(m)};
 const G={
@@ -11,7 +15,7 @@ const G={
  cur:S=>S.players[S.turn],
  addPlayer(S,o){if(S.phase!=='lobby')no('A partida já começou.');if(S.players.length>=MAXP)no('A sala está cheia.');
   let n=(o.name||'Sem Nome').trim().slice(0,16)||'Sem Nome',b=n,i=2;while(S.players.some(p=>p.name===n))n=b.slice(0,13)+' '+i++;
-  const p={id:o.id,name:n,ava:o.ava|0,bot:!!o.bot,fame:1,hand:[],gear:[],ori:null,ofi:null,sol:0,bust:false,u:{}};S.players.push(p);G.say(S,n+' entrou na sala.');return p},
+  const p={id:o.id,name:n,ava:avaOk(o.ava),bot:!!o.bot,fame:1,hand:[],gear:[],ori:null,ofi:null,sol:0,bust:false,u:{}};S.players.push(p);G.say(S,n+' entrou na sala.');return p},
  start(S){if(S.players.length<2)no('Precisa de pelo menos 2 pessoas (ou bots).');
   const mk=(t)=>{const o=[];for(const k in D)if(D[k].deck===t)for(let i=0;i<(D[k].q||1);i++)o.push(k+'#'+i);
    if(S.players.length>5)for(const k in D)if(D[k].deck===t&&(!D[k].q||D[k].t==='mon'))o.push(k+'#x');return shuf(o)};

@@ -125,6 +125,10 @@ const KIND={mon:'Monstro',mod:'Tempero',primo:'Tempero',azar:'Azar',ori:'Origem'
 const rnd=n=>Math.floor(Math.random()*n);
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const MAXP=8,META=10,MAO=5;
+// visual do personagem: quantas opções há em cada item (pele, cabelo, cor, chapéu, roupa, olhos, boca, detalhe)
+const AV=[10,9,10,10,10,6,6,6];
+const avaOk=a=>typeof a==='string'&&/^x[0-9a-f]{8}$/.test(a)?a:(Number(a)||0)&7;
+const avaSorte=()=>'x'+AV.map((n,i)=>i===7&&rnd(2)?0:rnd(n)).map(n=>n.toString(16)).join('');
 class Regra extends Error{}
 const no=m=>{throw new Regra(m)};
 const G={
@@ -134,7 +138,7 @@ const G={
  cur:S=>S.players[S.turn],
  addPlayer(S,o){if(S.phase!=='lobby')no('A partida já começou.');if(S.players.length>=MAXP)no('A sala está cheia.');
   let n=(o.name||'Sem Nome').trim().slice(0,16)||'Sem Nome',b=n,i=2;while(S.players.some(p=>p.name===n))n=b.slice(0,13)+' '+i++;
-  const p={id:o.id,name:n,ava:o.ava|0,bot:!!o.bot,fame:1,hand:[],gear:[],ori:null,ofi:null,sol:0,bust:false,u:{}};S.players.push(p);G.say(S,n+' entrou na sala.');return p},
+  const p={id:o.id,name:n,ava:avaOk(o.ava),bot:!!o.bot,fame:1,hand:[],gear:[],ori:null,ofi:null,sol:0,bust:false,u:{}};S.players.push(p);G.say(S,n+' entrou na sala.');return p},
  start(S){if(S.players.length<2)no('Precisa de pelo menos 2 pessoas (ou bots).');
   const mk=(t)=>{const o=[];for(const k in D)if(D[k].deck===t)for(let i=0;i<(D[k].q||1);i++)o.push(k+'#'+i);
    if(S.players.length>5)for(const k in D)if(D[k].deck===t&&(!D[k].q||D[k].t==='mon'))o.push(k+'#x');return shuf(o)};
@@ -325,7 +329,7 @@ const Sala={
  // quem manda na sala: quem criou; se sair, passa para a próxima pessoa conectada
  dono(r){if(r.fixo)return r.dono;const vivo=p=>p&&!p.bot&&!p.off;const d=G.P(r.S,r.dono);if(!vivo(d)){const n=r.S.players.find(vivo);if(n)r.dono=n.id}return r.dono},
  entra(r,s,o,now){const S=r.S;let id=r.ids[s];if(!id){const nm=String(o.name||'').trim().slice(0,16);
-   if(S.phase==='lobby'){id=G.addPlayer(S,{id:novoId(6),name:nm,ava:Number(o.ava)&7}).id}
+   if(S.phase==='lobby'){id=G.addPlayer(S,{id:novoId(6),name:nm,ava:o.ava}).id}
    else{const p=S.players.find(p=>!p.bot&&p.off&&p.name.toLowerCase()===nm.toLowerCase());if(!p)no('A partida já começou. Para voltar ao seu lugar, use o mesmo nome de antes.');for(const k in r.ids)if(r.ids[k]===p.id)delete r.ids[k];id=p.id}
    r.ids[s]=id;if(!r.dono)r.dono=id}
   Sala.visto(r,id,now);r.v++;return id},
@@ -334,7 +338,7 @@ const Sala={
  faz(r,id,a,now){const S=r.S;if(!a||typeof a!=='object')no('Jogada inválida.');
   if(['start','bot','tira','auto'].includes(a.k)){if(Sala.dono(r)!==id)no('Só quem comanda a sala pode fazer isso.');
    if(a.k==='start'){if(!['lobby','over'].includes(S.phase))no('A partida já está rolando.');G.start(S);r.next={}}
-   if(a.k==='bot'){const N=BOTS.filter(n=>!S.players.some(p=>p.name===n));G.addPlayer(S,{id:novoId(6),name:N[rnd(N.length)]||'Bot',ava:rnd(8),bot:true})}
+   if(a.k==='bot'){const N=BOTS.filter(n=>!S.players.some(p=>p.name===n));G.addPlayer(S,{id:novoId(6),name:N[rnd(N.length)]||'Bot',ava:avaSorte(),bot:true})}
    if(a.k==='tira'){if(S.phase!=='lobby'||a.id===id)no('Agora não.');S.players=S.players.filter(p=>p.id!==a.id);for(const k in r.ids)if(r.ids[k]===a.id)delete r.ids[k]}
    if(a.k==='auto'){const p=G.P(S,a.id);if(!p||p.bot)no('Agora não.');p.auto=!p.auto;G.say(S,p.name+(p.auto?' está no piloto automático.':' voltou a jogar.'))}
   }else G.act(S,id,a,now);r.v++},
