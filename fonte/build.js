@@ -1,0 +1,10 @@
+const fs=require('fs'),r=f=>fs.readFileSync(f,'utf8'),O=require('path').join(__dirname,'..');
+fs.mkdirSync(O+'/api',{recursive:true});
+const js=['cards','art','engine','core','net','ui'].map(f=>r(f+'.js')).join('\n');if(/<\/script/i.test(js))throw 1;
+fs.writeFileSync(O+'/index.html',r('shell.html').replace('/*CSS*/',()=>r('style.css')).replace('/*JS*/',()=>js));
+fs.writeFileSync(O+'/api/_jogo.js',"'use strict';\n/* As mesmas cartas e regras do index.html, para o servidor. */\n"+['cards','engine','core'].map(f=>r(f+'.js')).join('\n')+'\nmodule.exports={D,G,Sala,Regra,novoId};\n');
+fs.copyFileSync('api_sala.js',O+'/api/sala.js');
+fs.writeFileSync(O+'/vercel.json',JSON.stringify({$schema:'https://openapi.vercel.sh/vercel.json',regions:['gru1'],functions:{'api/sala.js':{maxDuration:10}}},null,2)+'\n');
+fs.writeFileSync(O+'/manifest.webmanifest',JSON.stringify({name:'Castelo Falido',short_name:'Castelo',description:'Jogo de cartas online para 2 a 8 pessoas',lang:'pt-BR',start_url:'./',display:'standalone',background_color:'#3b1c45',theme_color:'#2b1533',icons:[192,512].map(n=>({src:`icon-${n}.png`,sizes:`${n}x${n}`,type:'image/png',purpose:'any'}))},null,2)+'\n');
+for(const n of[180,192,512])if(fs.existsSync(`icon-${n}.png`))fs.copyFileSync(`icon-${n}.png`,`${O}/icon-${n}.png`);
+console.log('ok',fs.statSync(O+'/index.html').size);
